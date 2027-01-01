@@ -26,6 +26,7 @@
  */
 
 import * as dotenv from 'dotenv';
+import { configureProgressFromArgs } from '../utils/progress';
 import * as path from 'node:path';
 import { withTrace, shutdownLangfuse, type TraceRoot } from '../observability';
 import { DevelopmentSupervisor } from '../supervisors/development-supervisor';
@@ -47,6 +48,8 @@ import { loadIndex } from '../utils/context-loader';
 
 // Load environment variables
 dotenv.config();
+
+const cliArgs = configureProgressFromArgs(process.argv);
 
 /**
  * Synthesize minimal research findings from the ticket itself.
@@ -156,7 +159,7 @@ function ensureChtCorePath(): string {
 }
 
 function ensureTicketPath(): string {
-  if (!process.argv[2]) {
+  if (!cliArgs[2]) {
     console.error('❌ Error: No ticket file specified\n');
     console.log('Usage:');
     console.log('  npm run dev <ticket-file>\n');
@@ -165,7 +168,7 @@ function ensureTicketPath(): string {
     console.log('  npm run dev /path/to/ticket.md\n');
     process.exit(1);
   }
-  return path.resolve(process.argv[2]);
+  return path.resolve(cliArgs[2]);
 }
 
 const main = async (root: TraceRoot): Promise<void> => {
@@ -236,7 +239,7 @@ const main = async (root: TraceRoot): Promise<void> => {
 };
 
 // Run the CLI
-withTrace({ name: 'cht-agent-dev', tags: ['cht-agent', 'dev'], input: { ticket: process.argv[2] } }, main)
+withTrace({ name: 'cht-agent-dev', tags: ['cht-agent', 'dev'], input: { ticket: cliArgs[2] } }, main)
   .then(shutdownLangfuse)
   .catch(async () => {
     await shutdownLangfuse();

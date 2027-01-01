@@ -1,3 +1,4 @@
+import { withProgress } from '../utils/progress';
 /**
  * Development Supervisor
  *
@@ -282,16 +283,21 @@ export class DevelopmentSupervisor {
 
     try {
       const selective = this.buildSelectiveRegenInput(state, iteration);
-      const result = await this.codeGenAgent.generate({
-        issue: state.issue,
-        orchestrationPlan: state.orchestrationPlan,
-        researchFindings: state.researchFindings,
-        contextAnalysis: state.contextAnalysis,
-        chtCorePath: state.options.chtCorePath,
-        additionalContext: state.validationFeedback || undefined,
-        passingFiles: selective.passingFiles,
-        failingFiles: selective.failingFiles,
-      });
+      const { issue, orchestrationPlan, researchFindings, contextAnalysis, options } = state;
+      const result = await withProgress(
+        `Generating code (iteration ${iteration})`,
+        () => this.codeGenAgent.generate({
+          issue,
+          orchestrationPlan,
+          researchFindings,
+          contextAnalysis,
+          chtCorePath: options.chtCorePath,
+          additionalContext: state.validationFeedback || undefined,
+          passingFiles: selective.passingFiles,
+          failingFiles: selective.failingFiles,
+        }),
+        { step: 1, total: 2 },
+      );
 
       this.todos.complete(todoId);
 
@@ -364,7 +370,11 @@ export class DevelopmentSupervisor {
     if (codeGeneration.files.length === 0) {
       return this.skipValidationForEmptyFiles({ issue, codeGeneration, todoId });
     }
-    return await this.runValidationWithTodo({ issue, codeGeneration, todoId, step });
+    return await withProgress(
+      'Validating implementation (LLM)',
+      () => this.runValidationWithTodo({ issue, codeGeneration, todoId, step }),
+      { step: 2, total: 2 },
+    );
   }
 
   private skipValidationForEmptyFiles(opts: {

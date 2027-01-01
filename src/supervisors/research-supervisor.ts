@@ -1,3 +1,4 @@
+import { withProgress } from '../utils/progress';
 /**
  * Research Supervisor
  *
@@ -287,7 +288,8 @@ export class ResearchSupervisor {
     }
 
     try {
-      const findings = await this.docSearchAgent.search(state.issue);
+      const { issue } = state;
+      const findings = await withProgress('Searching documentation', () => this.docSearchAgent.search(issue), { step: 1, total: 4 });
       this.todos.complete(todoId);
 
       return {
@@ -329,7 +331,8 @@ export class ResearchSupervisor {
     }
 
     try {
-      const findings = await this.codeContextAgent.search(state.issue);
+      const { issue } = state;
+      const findings = await withProgress('Searching code context', () => this.codeContextAgent.search(issue), { step: 2, total: 4 });
       this.todos.complete(todoId);
 
       return {
@@ -371,7 +374,8 @@ export class ResearchSupervisor {
     }
 
     try {
-      const analysis = await this.contextAgent.analyze(state.issue);
+      const { issue } = state;
+      const analysis = await withProgress('Analyzing context', () => this.contextAgent.analyze(issue), { step: 3, total: 4 });
       this.todos.complete(todoId);
 
       return {
@@ -415,13 +419,18 @@ export class ResearchSupervisor {
     try {
       const codeContext = state.contextAnalysis.codeContext;
       logCodeContextUsage(codeContext);
-      const plan = await this.generateOrchestrationPlan({
-        issue: state.issue,
-        findings: state.researchFindings,
-        analysis: state.contextAnalysis,
-        codeContext,
-        codeContextFindings: state.codeContextFindings,
-      }, step);
+      const { issue, researchFindings, contextAnalysis } = state;
+      const plan = await withProgress(
+        'Generating orchestration plan (LLM)',
+        () => this.generateOrchestrationPlan({
+          issue,
+          findings: researchFindings,
+          analysis: contextAnalysis,
+          codeContext,
+          codeContextFindings: state.codeContextFindings,
+        }, step),
+        { step: 4, total: 4 },
+      );
       this.todos.complete(todoId);
       this.todos.printSummary();
       return {
