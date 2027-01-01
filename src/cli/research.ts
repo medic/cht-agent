@@ -11,14 +11,17 @@
  */
 
 import * as dotenv from 'dotenv';
+import { configureProgressFromArgs } from '../utils/progress';
 import * as path from 'node:path';
 import { runResearchWorkflow } from './display-helpers';
 import { withTrace, shutdownLangfuse } from '../observability';
 
 dotenv.config();
 
+const cliArgs = configureProgressFromArgs(process.argv);
+
 const getTicketPath = (): string => {
-  if (!process.argv[2]) {
+  if (!cliArgs[2]) {
     console.error('❌ Error: No ticket file specified\n');
     console.log('Usage:');
     console.log('  npm run research <ticket-file>\n');
@@ -29,7 +32,7 @@ const getTicketPath = (): string => {
     process.exit(1);
   }
 
-  return path.resolve(process.argv[2]);
+  return path.resolve(cliArgs[2]);
 };
 
 const HELP_HINTS = [
@@ -38,7 +41,7 @@ const HELP_HINTS = [
   'Content goes in markdown body with ## sections',
 ];
 
-withTrace({ name: 'cht-agent-research', tags: ['cht-agent', 'research'], input: { ticket: process.argv[2] } }, async root => {
+withTrace({ name: 'cht-agent-research', tags: ['cht-agent', 'research'], input: { ticket: cliArgs[2] } }, async root => {
   const result = await runResearchWorkflow('CHT Multi-Agent System - Research CLI', getTicketPath, HELP_HINTS);
   root.update({ output: { phase: result.currentPhase, planGenerated: result.orchestrationPlan !== undefined, errors: result.errors } });
 }).then(shutdownLangfuse).catch(async error => {
